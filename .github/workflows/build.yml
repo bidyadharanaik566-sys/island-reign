@@ -14,7 +14,11 @@ jobs:
       - name: Unpack the project zip
         run: |
           ZIP=$(ls IslandReign*.zip 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$ZIP" ]; then echo "ERROR: no IslandReign*.zip in the repository root"; ls -la; exit 1; fi
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: no IslandReign*.zip in repository root"
+            ls -la
+            exit 1
+          fi
           echo "Using $ZIP"
           unzip -q "$ZIP"
           ls -la IslandReign
@@ -25,9 +29,9 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-  uses: android-actions/setup-android@v4
-  with:
-    packages: 'platform-tools'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install SDK platform, build-tools, CMake and NDK
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1" "ndk;26.1.10909125"
