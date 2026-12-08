@@ -16,18 +16,43 @@ jobs:
 
       - name: Unpack the project zip
         run: |
-          ZIP=$(ls IslandReign*.zip 2>/dev/null | sort -V | tail -n 1)
-
+          ZIP=""
+          if [ -f PROJECT_ZIP.txt ]; then
+            ZIP=$(head -n 1 PROJECT_ZIP.txt | sed -e 's/\r$//' -e 's/[[:space:]]*$//')
+            echo "PROJECT_ZIP.txt pins: $ZIP"
+          fi
           if [ -z "$ZIP" ]; then
-            echo "ERROR: no IslandReign*.zip in repository root"
+            ZIP=$(ls IslandReign*.zip 2>/dev/null | sort -V | tail -n 1)
+            echo "No pin; newest zip by name: $ZIP"
+          fi
+
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
+            echo "ERROR: zip not found in repository root: '$ZIP'"
             ls -la
             exit 1
           fi
 
-          echo "Using $ZIP"
-          unzip -q "$ZIP"
+          if unzip -Z1 "$ZIP" | grep -qE '(^/|(^|/)\.\.(/|$)|^[A-Za-z]:|\\)'; then
+            echo "ERROR: $ZIP contains an unsafe path"
+            exit 1
+          fi
 
-          # Normalize ZIP timestamps on the UTC GitHub runner.
+          echo "Using $ZIP"
+          rm -rf IslandReign .unpack
+          mkdir .unpack
+          unzip -q "$ZIP" -d .unpack
+
+          if [ -f .unpack/IslandReign/build.gradle ]; then
+            mv .unpack/IslandReign IslandReign
+            rmdir .unpack
+          elif [ -f .unpack/build.gradle ]; then
+            mv .unpack IslandReign
+          else
+            echo "ERROR: build.gradle not found at the top of $ZIP or inside IslandReign/"
+            ls -la .unpack
+            exit 1
+          fi
+
           find IslandReign -type f -exec touch {} +
 
           echo "Project extracted and timestamps normalized."
@@ -83,3 +108,4 @@ jobs:
             IslandReign/app/build/reports
             IslandReign/app/.cxx
           if-no-files-found: ignore
+          
